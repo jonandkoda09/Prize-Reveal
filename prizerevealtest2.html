@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Prize Reveal (Custom Counts)</title>
+  <style>
+    :root{
+      --bg:#0f1220; --panel:#171a2b;
+      --text:#e8ecff; --muted:#aab3ff;
+      --accent:#7c5cff; --good:#2ee59d; --warn:#ffcc66;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius: 14px; --gap: 10px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    body{
+      margin:0; color:var(--text);
+      background:
+        radial-gradient(1200px 600px at 20% 10%, rgba(124,92,255,.25), transparent 60%),
+        radial-gradient(900px 600px at 80% 30%, rgba(46,229,157,.18), transparent 55%),
+        var(--bg);
+      min-height:100vh; display:flex; align-items:center; justify-content:center; padding:22px;
+    }
+    .app{
+      width:min(1020px, 100%);
+      display:grid;
+      grid-template-columns: 340px 1fr;
+      gap:18px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,.02));
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .side{ padding:16px; }
+    h1{ margin:0 0 6px; font-size:22px; }
+    .sub{ margin:0 0 14px; color:var(--muted); font-size:13px; line-height:1.35; }
+    label{ font-size:12px; color:var(--muted); }
+    .row{ display:flex; gap:10px; align-items:end; justify-content:space-between; margin:10px 0; }
+    select, button, input[type="number"]{
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.10);
+      border-radius: 12px;
+      color: var(--text);
+      padding:10px 12px;
+      outline:none;
+    }
+    input[type="number"]{ width:100%; }
+    button{ cursor:pointer; user-select:none; transition: transform .05s ease, border-color .2s ease; }
+    button:hover{ border-color: rgba(124,92,255,.6); }
+    button:active{ transform: translateY(1px); }
+    .primary{
+      width:100%;
+      background: linear-gradient(135deg, rgba(124,92,255,.95), rgba(124,92,255,.55));
+      border-color: rgba(124,92,255,.75);
+      font-weight:800;
+      padding:12px 14px;
+    }
+    .stats{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      margin-top:12px;
+    }
+    .pill{
+      background: rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      padding:12px;
+      display:flex; flex-direction:column; gap:4px;
+    }
+    .pill b{ font-size:16px; }
+    .pill span{ font-size:12px; color: var(--muted); }
+
+    .hint{
+      margin-top:12px;
+      padding:12px;
+      border-radius: 14px;
+      border: 1px dashed rgba(255,255,255,.15);
+      color: var(--muted);
+      font-size:12px;
+      line-height:1.35;
+    }
+
+    .main{ padding:16px; display:flex; flex-direction:column; gap:12px; }
+    .topbar{ display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:8px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      font-size:13px;
+    }
+    .dot{ width:10px; height:10px; border-radius:50%; background: rgba(255,255,255,.18); }
+    .dot.good{ background: var(--good); }
+    .dot.warn{ background: var(--warn); }
+
+    .board-wrap{
+      background: rgba(0,0,0,.18);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: var(--radius);
+      padding:14px;
+      overflow:auto;
+    }
+    .board{
+      display:grid;
+      gap: var(--gap);
+      width:max-content;
+      user-select:none;
+    }
+    .tile{
+      width:56px; height:56px;
+      display:flex; align-items:center; justify-content:center;
+      border-radius: 14px;
+      border:1px solid rgba(255,255,255,.10);
+      background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,.03));
+      box-shadow: 0 8px 18px rgba(0,0,0,.20);
+      cursor:pointer;
+      position:relative;
+      font-weight:900;
+      font-size:14px;
+      color: rgba(255,255,255,.78);
+    }
+    .tile:hover{
+      border-color: rgba(124,92,255,.55);
+      box-shadow: 0 10px 22px rgba(124,92,255,.15);
+    }
+    .tile.revealed{
+      cursor:default;
+      background: linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+      box-shadow: 0 8px 18px rgba(0,0,0,.16);
+      font-size:22px;
+      color: var(--text);
+    }
+    .tile.revealed:hover{ border-color: rgba(255,255,255,.10); }
+
+    .tile.blank{ color: rgba(255,255,255,.18); }
+    .tile.star{
+      outline: 2px solid rgba(46,229,157,.35);
+      border-color: rgba(46,229,157,.45);
+    }
+    .tile.heart{
+      outline: 2px solid rgba(255,120,180,.25);
+      border-color: rgba(255,120,180,.35);
+    }
+    .tile.bolt{
+      outline: 2px solid rgba(255,204,102,.35);
+      border-color: rgba(255,204,102,.5);
+      box-shadow: 0 10px 26px rgba(255,204,102,.20);
+    }
+
+    .footer{ color: rgba(255,255,255,.35); font-size:12px; margin-top:4px; }
+
+    @media (max-width: 880px){
+      .app{ grid-template-columns: 1fr; }
+      .tile{ width:52px; height:52px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card side">
+      <h1>Prize Reveal 🔢✨</h1>
+      <p class="sub">
+        Choose exactly how many ⭐ ❤️ ⚡ you want. Click numbered tiles to reveal.
+        Win when you collect <b>all prizes</b>.
+      </p>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>Board Size</label><br/>
+          <select id="size">
+            <option value="6">6 × 6</option>
+            <option value="7">7 × 7</option>
+            <option value="8" selected>8 × 8</option>
+            <option value="10">10 × 10</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div style="flex:1">
+          <label>⚡ Thunderbolts</label><br/>
+          <input id="bolts" type="number" min="0" value="1" />
+        </div>
+        <div style="flex:1">
+          <label>❤️ Hearts</label><br/>
+          <input id="hearts" type="number" min="0" value="8" />
+        </div>
+        <div style="flex:1">
+          <label>⭐ Stars</label><br/>
+          <input id="stars" type="number" min="0" value="10" />
+        </div>
+      </div>
+
+      <button class="primary" id="newGame">New Game</button>
+
+      <div class="stats">
+        <div class="pill"><b id="clicks">0</b><span>Clicks</span></div>
+        <div class="pill"><b id="found">0</b><span>Prizes found</span></div>
+        <div class="pill"><b id="total">0</b><span>Total prizes</span></div>
+        <div class="pill"><b id="state">Ready</b><span>Game state</span></div>
+      </div>
+
+      <div class="hint" id="hint">
+        Tip: If your counts exceed the board size, the game will clamp them to fit.
+      </div>
+      <div class="footer">Want coordinates (A1, B3) instead of 1–64? I can switch it.</div>
+    </div>
+
+    <div class="card main">
+      <div class="topbar">
+        <div class="badge"><span class="dot" id="dot"></span><span id="status">Set counts, then click tiles.</span></div>
+        <div class="badge">Goal: Collect every ⭐ ❤️ ⚡</div>
+      </div>
+
+      <div class="board-wrap">
+        <div class="board" id="board"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  const boardEl = document.getElementById("board");
+  const sizeEl = document.getElementById("size");
+  const boltsEl = document.getElementById("bolts");
+  const heartsEl = document.getElementById("hearts");
+  const starsEl = document.getElementById("stars");
+  const newBtn = document.getElementById("newGame");
+
+  const clicksEl = document.getElementById("clicks");
+  const foundEl = document.getElementById("found");
+  const totalEl = document.getElementById("total");
+  const stateEl = document.getElementById("state");
+  const statusEl = document.getElementById("status");
+  const dotEl = document.getElementById("dot");
+  const hintEl = document.getElementById("hint");
+
+  let N = 8;
+  let tiles = []; // {type:'blank'|'star'|'heart'|'bolt', revealed:false}
+  let clicks = 0, found = 0;
+  let totalPrizes = 0;
+  let over = false;
+
+  function setStatus(text, kind="neutral"){
+    statusEl.textContent = text;
+    dotEl.className = "dot";
+    if(kind==="good") dotEl.classList.add("good");
+    if(kind==="warn") dotEl.classList.add("warn");
+  }
+
+  function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
+
+  function shuffle(arr){
+    for(let i=arr.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function buildLayout(){
+    const total = N*N;
+
+    // Read desired counts
+    let bolts = parseInt(boltsEl.value || "0", 10);
+    let hearts = parseInt(heartsEl.value || "0", 10);
+    let stars  = parseInt(starsEl.value || "0", 10);
+
+    bolts = clamp(bolts, 0, total);
+    hearts = clamp(hearts, 0, total);
+    stars = clamp(stars, 0, total);
+
+    // If total prizes exceed board size, scale down with priority: bolts -> hearts -> stars
+    let desired = bolts + hearts + stars;
+    if(desired > total){
+      let overflow = desired - total;
+
+      // reduce stars first
+      const reduceStars = Math.min(stars, overflow);
+      stars -= reduceStars; overflow -= reduceStars;
+
+      // then hearts
+      const reduceHearts = Math.min(hearts, overflow);
+      hearts -= reduceHearts; overflow -= reduceHearts;
+
+      // then bolts
+      const reduceBolts = Math.min(bolts, overflow);
+      bolts -= reduceBolts; overflow -= reduceBolts;
+
+      hintEl.textContent = `Counts were too high for a ${N}×${N} board. Adjusted to: ⚡ ${bolts}, ❤️ ${hearts}, ⭐ ${stars}.`;
+      setStatus("Your counts were adjusted to fit the board.", "warn");
+    } else {
+      hintEl.textContent = `Board has ${total} tiles. Blanks = ${total - desired}.`;
+      setStatus("Click numbered tiles to collect all prizes.", "neutral");
+    }
+
+    // Write back adjusted values so UI matches reality
+    boltsEl.value = String(bolts);
+    heartsEl.value = String(hearts);
+    starsEl.value = String(stars);
+
+    const arr = [];
+    for(let i=0;i<bolts;i++) arr.push("bolt");
+    for(let i=0;i<hearts;i++) arr.push("heart");
+    for(let i=0;i<stars;i++) arr.push("star");
+    while(arr.length < total) arr.push("blank");
+
+    shuffle(arr);
+
+    tiles = arr.map(t => ({ type: t, revealed: false }));
+    clicks = 0;
+    found = 0;
+    over = false;
+
+    totalPrizes = arr.filter(t => t !== "blank").length;
+    totalEl.textContent = String(totalPrizes);
+
+    clicksEl.textContent = "0";
+    foundEl.textContent = "0";
+    stateEl.textContent = "Ready";
+  }
+
+  function render(){
+    boardEl.style.gridTemplateColumns = `repeat(${N}, 56px)`;
+    boardEl.innerHTML = "";
+
+    tiles.forEach((tile, i) => {
+      const el = document.createElement("div");
+      el.className = "tile";
+      el.dataset.i = String(i);
+
+      const tileNumber = i + 1;
+
+      if(tile.revealed){
+        el.classList.add("revealed", tile.type);
+        el.textContent =
+          tile.type === "star" ? "⭐" :
+          tile.type === "heart" ? "❤️" :
+          tile.type === "bolt" ? "⚡" : "•";
+        if(tile.type === "blank") el.classList.add("blank");
+      } else {
+        el.textContent = String(tileNumber);
+      }
+
+      el.addEventListener("click", () => onClick(i));
+      boardEl.appendChild(el);
+    });
+  }
+
+  function checkWin(){
+    if(totalPrizes === 0){
+      // Edge case: no prizes
+      over = true;
+      stateEl.textContent = "Victory";
+      setStatus("No prizes were placed — instant win 😅", "good");
+      return;
+    }
+
+    if(found >= totalPrizes){
+      over = true;
+      stateEl.textContent = "Victory";
+      setStatus(`🎉 You collected ALL prizes in ${clicks} clicks!`, "good");
+    }
+  }
+
+  function onClick(i){
+    if(over) return;
+    const tile = tiles[i];
+    if(tile.revealed) return;
+
+    tile.revealed = true;
+    clicks++;
+    clicksEl.textContent = String(clicks);
+
+    if(tile.type === "star"){
+      found++;
+      foundEl.textContent = String(found);
+      setStatus("⭐ Prize found!", "good");
+    } else if(tile.type === "heart"){
+      found++;
+      foundEl.textContent = String(found);
+      setStatus("❤️ Prize found!", "good");
+    } else if(tile.type === "bolt"){
+      found++;
+      foundEl.textContent = String(found);
+      setStatus("⚡ Rare prize found!", "good");
+    } else {
+      setStatus("Empty square. Keep going.", "neutral");
+    }
+
+    stateEl.textContent = "Hunting";
+    render();
+    checkWin();
+  }
+
+  function newGame(){
+    N = parseInt(sizeEl.value, 10);
+    buildLayout();
+    render();
+  }
+
+  newBtn.addEventListener("click", newGame);
+  sizeEl.addEventListener("change", newGame);
+
+  // init
+  newGame();
+})();
+</script>
+</body>
+</html>
